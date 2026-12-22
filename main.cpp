@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iostream>
 #include <set>
+#include <vector>
 
 #include <windows.h>
 
@@ -153,6 +154,71 @@ void batchEditPipes(Network& net) {
     std::cout << "Обработано труб: " << chosen.size() << '\n';
 }
 
+void connectStations(Network& net) {
+    int outId = readInt("ID КС, откуда выходит труба: ", 0);
+    if (!net.hasStation(outId)) {
+        std::cout << "Нет КС с таким ID.\n";
+        return;
+    }
+
+    int inId = readInt("ID КС, куда входит труба: ", 0);
+    if (!net.hasStation(inId)) {
+        std::cout << "Нет КС с таким ID.\n";
+        return;
+    }
+
+    int diameter = readInt("Диаметр трубы (500, 700, 1000, 1400): ", 500, 1400);
+    while (std::cin && diameter != 500 && diameter != 700 && diameter != 1000 && diameter != 1400)
+        diameter = readInt("Допустимые диаметры 500, 700, 1000, 1400: ", 500, 1400);
+
+    int pipeId = net.findFreePipe(diameter);
+    if (pipeId == -1) {
+        std::cout << "Нет свободной трубы такого диаметра.\n";
+        if (!readInt("Создать трубу? 1 — да, 0 — нет: ", 0, 1))
+            return;
+
+        std::string name = readLine("Километровая отметка (название): ");
+        int length = readInt("Длина в км (> 0): ", 1);
+        bool repair = readInt("В ремонте? 1 — да, 0 — нет: ", 0, 1) == 1;
+
+        Pipe pipe(name, length, diameter, repair);
+        net.addPipe(pipe);
+        pipeId = pipe.getId();
+
+        if (repair) {
+            std::cout << "Труба создана, но не подключена, так как она в ремонте.\n";
+            return;
+        }
+    }
+
+    if (net.connect(pipeId, outId, inId))
+        std::cout << net.getPipe(pipeId);
+    else
+        std::cout << "Не удалось соединить КС.\n";
+}
+
+void disconnectPipe(Network& net) {
+    int id = readInt("ID трубы: ", 0);
+
+    if (net.disconnect(id))
+        std::cout << "Труба отключена.\n";
+    else
+        std::cout << "Эта труба не подключена к сети.\n";
+}
+
+void topologicalSort(const Network& net) {
+    std::vector<int> result;
+    if (!net.topologicalSort(result)) {
+        std::cout << "Сортировка невозможна, в сети есть цикл.\n";
+        return;
+    }
+
+    std::cout << "Топологическая сортировка КС:";
+    for (int id : result)
+        std::cout << ' ' << id;
+    std::cout << '\n';
+}
+
 void save(const Network& net) {
     std::string name = readLine("Имя файла: ");
 
@@ -188,9 +254,10 @@ int main() {
         std::cout << "\n1. Добавить трубу\n2. Добавить КС\n3. Показать объекты\n"
                      "4. Редактировать трубу\n5. Редактировать КС\n"
                      "6. Сохранить\n7. Загрузить\n8. Удалить трубу\n9. Удалить КС\n"
-                     "10. Поиск труб\n11. Поиск КС\n12. Пакетное редактирование труб\n0. Выход\n";
+                     "10. Поиск труб\n11. Поиск КС\n12. Пакетное редактирование труб\n"
+                     "13. Соединить КС\n14. Отключить трубу\n15. Топологическая сортировка\n0. Выход\n";
 
-        switch (readInt("Выбор: ", 0, 12)) {
+        switch (readInt("Выбор: ", 0, 15)) {
             case 1:
                 addPipe(net);
                 break;
@@ -226,6 +293,15 @@ int main() {
                 break;
             case 12:
                 batchEditPipes(net);
+                break;
+            case 13:
+                connectStations(net);
+                break;
+            case 14:
+                disconnectPipe(net);
+                break;
+            case 15:
+                topologicalSort(net);
                 break;
             case 0:
                 return 0;

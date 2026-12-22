@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <unordered_map>
+#include <vector>
 #include <set>
 #include <string>
 
@@ -28,6 +29,11 @@ public:
     void editStation(int id);
     void deletePipes(const std::set<int>& ids);
     void deleteStation(int id);
+
+    int findFreePipe(int diameter) const;
+    bool connect(int pipeId, int outId, int inId);
+    bool disconnect(int pipeId);
+    bool topologicalSort(std::vector<int>& result) const;
 
     bool save(const std::filesystem::path& path) const;
     bool load(const std::filesystem::path& path);

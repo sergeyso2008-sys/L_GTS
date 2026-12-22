@@ -24,7 +24,13 @@ std::istream& operator>>(std::istream& in, Pipe& pipe) {
 
 std::ostream& operator<<(std::ostream& out, const Pipe& pipe) {
     out << "ID " << pipe.id << " | Труба: " << pipe.name << ", " << pipe.length << " км, "
-        << pipe.diameter << " мм, " << (pipe.inRepair ? "в ремонте" : "в работе") << '\n';
+        << pipe.diameter << " мм, " << (pipe.inRepair ? "в ремонте" : "в работе");
+
+    if (pipe.isFree())
+        out << ", не подключена\n";
+    else
+        out << ", КС " << pipe.stationOut << " -> КС " << pipe.stationIn << '\n';
+
     return out;
 }
 
@@ -33,14 +39,16 @@ std::ofstream& operator<<(std::ofstream& file, const Pipe& pipe) {
          << pipe.name << '\n'
          << pipe.length << '\n'
          << pipe.diameter << '\n'
-         << pipe.inRepair << '\n';
+         << pipe.inRepair << '\n'
+         << pipe.stationOut << '\n'
+         << pipe.stationIn << '\n';
     return file;
 }
 
 std::ifstream& operator>>(std::ifstream& file, Pipe& pipe) {
     file >> pipe.id;
     std::getline(file >> std::ws, pipe.name);
-    file >> pipe.length >> pipe.diameter >> pipe.inRepair;
+    file >> pipe.length >> pipe.diameter >> pipe.inRepair >> pipe.stationOut >> pipe.stationIn;
 
     if (!file || pipe.id < 1 || pipe.id == INT_MAX || pipe.length < 1 || pipe.diameter < 1) {
         file.setstate(std::ios::failbit);
