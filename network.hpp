@@ -34,6 +34,8 @@ public:
     bool connect(int pipeId, int outId, int inId);
     bool disconnect(int pipeId);
     bool topologicalSort(std::vector<int>& result) const;
+    bool findShortestPath(int startId, int endId, long long& length, std::vector<int>& path) const;
+    bool findMaxFlow(int sourceId, int sinkId, long long& flow) const;
 
     bool save(const std::filesystem::path& path) const;
     bool load(const std::filesystem::path& path);

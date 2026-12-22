@@ -19,12 +19,16 @@ public:
 
     int getId() const { return id; }
     const std::string& getName() const { return name; }
+    int getLength() const { return length; }
     int getDiameter() const { return diameter; }
     bool getRepair() const { return inRepair; }
     int getStationOut() const { return stationOut; }
     int getStationIn() const { return stationIn; }
 
     void edit(bool repair) { inRepair = repair; }
+
+    long long getCapacity() const;
+    bool isAvailable() const { return !inRepair && !isFree(); }
 
     bool isFree() const { return stationOut == -1 && stationIn == -1; }
     void connect(int outId, int inId) { stationOut = outId; stationIn = inId; }

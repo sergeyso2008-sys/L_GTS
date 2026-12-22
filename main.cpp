@@ -219,6 +219,41 @@ void topologicalSort(const Network& net) {
     std::cout << '\n';
 }
 
+void findShortestPath(const Network& net) {
+    int startId = readInt("ID начальной КС: ", 0);
+    int endId = readInt("ID конечной КС: ", 0);
+
+    long long length = 0;
+    std::vector<int> path;
+    if (!net.findShortestPath(startId, endId, length, path)) {
+        std::cout << "Путь не найден.\n";
+        return;
+    }
+
+    std::cout << "Маршрут: " << path.front();
+    for (std::size_t i = 1; i < path.size(); ++i)
+        std::cout << " -> " << path[i];
+    std::cout << "\nДлина: " << length << " км\n";
+}
+
+void findMaxFlow(const Network& net) {
+    int sourceId = readInt("ID истока (начальной КС): ", 0);
+    int sinkId = readInt("ID стока (конечной КС): ", 0);
+
+    if (sourceId == sinkId) {
+        std::cout << "Исток и сток не могут совпадать.\n";
+        return;
+    }
+
+    long long flow = 0;
+    if (!net.findMaxFlow(sourceId, sinkId, flow)) {
+        std::cout << "Не удалось рассчитать поток.\n";
+        return;
+    }
+
+    std::cout << "Максимальный поток: " << flow << " м³/ч\n";
+}
+
 void save(const Network& net) {
     std::string name = readLine("Имя файла: ");
 
@@ -255,9 +290,10 @@ int main() {
                      "4. Редактировать трубу\n5. Редактировать КС\n"
                      "6. Сохранить\n7. Загрузить\n8. Удалить трубу\n9. Удалить КС\n"
                      "10. Поиск труб\n11. Поиск КС\n12. Пакетное редактирование труб\n"
-                     "13. Соединить КС\n14. Отключить трубу\n15. Топологическая сортировка\n0. Выход\n";
+                     "13. Соединить КС\n14. Отключить трубу\n15. Топологическая сортировка\n"
+                     "16. Кратчайший путь\n17. Максимальный поток\n0. Выход\n";
 
-        switch (readInt("Выбор: ", 0, 15)) {
+        switch (readInt("Выбор: ", 0, 17)) {
             case 1:
                 addPipe(net);
                 break;
@@ -302,6 +338,12 @@ int main() {
                 break;
             case 15:
                 topologicalSort(net);
+                break;
+            case 16:
+                findShortestPath(net);
+                break;
+            case 17:
+                findMaxFlow(net);
                 break;
             case 0:
                 return 0;

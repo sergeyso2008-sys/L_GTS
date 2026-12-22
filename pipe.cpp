@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <fstream>
 #include <iostream>
 
@@ -10,6 +11,13 @@ int Pipe::nextId = 1;
 
 Pipe::Pipe(const std::string& name, int length, int diameter, bool inRepair)
     : id(nextId++), name(name), length(length), diameter(diameter), inRepair(inRepair) {}
+
+long long Pipe::getCapacity() const {
+    if (inRepair)
+        return 0;
+
+    return static_cast<long long>(0.4 * std::sqrt(std::pow(diameter, 5) / length));
+}
 
 std::istream& operator>>(std::istream& in, Pipe& pipe) {
     std::string name = readLine("Километровая отметка (название): ");

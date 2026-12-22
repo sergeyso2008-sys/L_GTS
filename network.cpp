@@ -1,4 +1,5 @@
 #include "network.hpp"
+#include "utils.hpp"
 
 #include <fstream>
 #include <iostream>
@@ -113,6 +114,56 @@ bool Network::topologicalSort(std::vector<int>& result) const {
 
     // Если есть цикл, часть КС не попадёт в результат
     return result.size() == inDegree.size();
+}
+
+bool Network::findShortestPath(int startId, int endId, long long& length, std::vector<int>& path) const {
+    path.clear();
+
+    if (!stations.contains(startId) || !stations.contains(endId))
+        return false;
+
+    // Алгоритм работает с номерами от 0 до n - 1
+    std::vector<int> ids;
+    std::unordered_map<int, int> indices;
+    for (const auto& [id, station] : stations) {
+        indices[id] = static_cast<int>(ids.size());
+        ids.push_back(id);
+    }
+
+    Edges edges;
+    for (const auto& [id, pipe] : pipes) {
+        if (pipe.isAvailable() && stations.contains(pipe.getStationOut()) && stations.contains(pipe.getStationIn()))
+            edges.push_back({indices.at(pipe.getStationOut()), indices.at(pipe.getStationIn()), pipe.getLength()});
+    }
+
+    PathResult result = dijkstra(static_cast<int>(ids.size()), edges, indices.at(startId), indices.at(endId));
+    if (result.path.empty())
+        return false;
+
+    for (int index : result.path)
+        path.push_back(ids[index]);
+
+    length = result.distance;
+    return true;
+}
+
+bool Network::findMaxFlow(int sourceId, int sinkId, long long& flow) const {
+    if (!stations.contains(sourceId) || !stations.contains(sinkId) || sourceId == sinkId)
+        return false;
+
+    std::unordered_map<int, int> indices;
+    int index = 0;
+    for (const auto& [id, station] : stations)
+        indices[id] = index++;
+
+    Graph graph{index, {}};
+    for (const auto& [id, pipe] : pipes) {
+        if (pipe.isAvailable() && stations.contains(pipe.getStationOut()) && stations.contains(pipe.getStationIn()))
+            graph.edges.push_back({indices.at(pipe.getStationOut()), indices.at(pipe.getStationIn()), pipe.getCapacity()});
+    }
+
+    flow = maxFlow(graph, indices.at(sourceId), indices.at(sinkId));
+    return true;
 }
 
 bool Network::save(const std::filesystem::path& path) const {
