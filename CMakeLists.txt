@@ -15,6 +15,10 @@ endforeach()
 
 add_executable(${PROJECT_NAME}
         main.cpp
+        pipe.cpp
+        station.cpp
+        network.cpp
+        utils.cpp
 )
 
 if (MSVC)

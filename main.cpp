@@ -1,259 +1,234 @@
-#include <climits>
+#include "network.hpp"
+#include "utils.hpp"
+#include "logger.hpp"
+
+#include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <sstream>
-#include <string>
+#include <set>
 
-#ifdef _WIN32
-#define NOMINMAX
 #include <windows.h>
-#endif
 
-struct Pipe {
-    std::string name;
-    int length{};
-    int diameter{};
-    bool inRepair{};
-};
-
-struct Station {
-    std::string name;
-    int workshops{};
-    int active{};
-    int stationClass{};
-};
-
-int readInt(const std::string& prompt, int min, int max = INT_MAX) {
-    std::string line;
-
-    std::cout << prompt;
-    while (std::getline(std::cin, line)) {
-        std::istringstream input(line);
-        int value;
-        char extra;
-
-        if (!(input >> value) || input >> extra) {
-            std::cout << "Введите целое число.\n";
-        } else if (value < min || value > max) {
-            std::cout << "Число вне допустимого диапазона.\n";
-        } else {
-            return value;
-        }
-
-        std::cout << prompt;
-    }
-
-    return 0;
-}
-
-Pipe readPipe() {
+void addPipe(Network& net) {
     Pipe pipe;
-
-    std::cout << "Километровая отметка (название): ";
-    std::getline(std::cin >> std::ws, pipe.name);
-
-    pipe.length = readInt("Длина в км (> 0): ", 1);
-    pipe.diameter = readInt("Диаметр в мм (> 0): ", 1);
-    pipe.inRepair = readInt("В ремонте? 1 — да, 0 — нет: ", 0, 1) == 1;
-    return pipe;
+    std::cin >> pipe;
+    net.addPipe(pipe);
+    std::cout << "ID трубы: " << pipe.getId() << '\n';
 }
 
-Station readStation() {
+void addStation(Network& net) {
     Station station;
-
-    std::cout << "Название КС: ";
-    std::getline(std::cin >> std::ws, station.name);
-
-    station.workshops = readInt("Количество цехов (> 0): ", 1);
-    station.active = readInt("Цехов в работе: ", 0, station.workshops);
-    station.stationClass = readInt("Класс КС (> 0): ", 1);
-    return station;
+    std::cin >> station;
+    net.addStation(station);
+    std::cout << "ID КС: " << station.getId() << '\n';
 }
 
-void printPipe(const Pipe& pipe) {
-    if (pipe.name.empty()) {
-        std::cout << "Труба не добавлена.\n";
+void editPipe(Network& net) {
+    int id = readInt("ID трубы: ", 0);
+
+    if (!net.hasPipe(id)) {
+        std::cout << "Нет трубы с таким ID.\n";
         return;
     }
 
-    std::cout << "Труба: " << pipe.name << ", " << pipe.length << " км, "
-              << pipe.diameter << " мм, " << (pipe.inRepair ? "в ремонте" : "в работе") << '\n';
+    bool repair = readInt("В ремонте? 1 — да, 0 — нет: ", 0, 1) == 1;
+    net.editPipes({id}, repair);
+    std::cout << net.getPipe(id);
 }
 
-void printStation(const Station& station) {
-    if (station.name.empty()) {
-        std::cout << "КС не добавлена.\n";
+void editStation(Network& net) {
+    int id = readInt("ID КС: ", 0);
+
+    if (!net.hasStation(id)) {
+        std::cout << "Нет КС с таким ID.\n";
         return;
     }
 
-    std::cout << "КС: " << station.name << ", класс " << station.stationClass
-              << ", цехов в работе: " << station.active << " из " << station.workshops << '\n';
+    net.editStation(id);
+    std::cout << net.getStation(id);
 }
 
-void editPipe(Pipe& pipe) {
-    if (pipe.name.empty()) {
-        std::cout << "Сначала добавьте трубу.\n";
+void deletePipe(Network& net) {
+    int id = readInt("ID трубы: ", 0);
+
+    if (!net.hasPipe(id)) {
+        std::cout << "Нет трубы с таким ID.\n";
         return;
     }
 
-    pipe.inRepair = !pipe.inRepair;
-    printPipe(pipe);
+    net.deletePipes({id});
+    std::cout << "Труба удалена.\n";
 }
 
-void editStation(Station& station) {
-    if (station.name.empty()) {
-        std::cout << "Сначала добавьте КС.\n";
+void deleteStation(Network& net) {
+    int id = readInt("ID КС: ", 0);
+
+    if (!net.hasStation(id)) {
+        std::cout << "Нет КС с таким ID.\n";
         return;
     }
 
-    int action = readInt("1 — запустить цех, 2 — остановить, 0 — назад: ", 0, 2);
-    if (action == 0)
+    net.deleteStation(id);
+    std::cout << "КС удалена.\n";
+}
+
+bool checkPipeByName(const Pipe& pipe, std::string param) {
+    return pipe.getName().find(param) != std::string::npos;
+}
+
+bool checkPipeByRepair(const Pipe& pipe, bool param) {
+    return pipe.getRepair() == param;
+}
+
+bool checkStationByName(const Station& station, std::string param) {
+    return station.getName().find(param) != std::string::npos;
+}
+
+bool checkStationByIdle(const Station& station, double param) {
+    return station.idlePercent() >= param;
+}
+
+std::set<int> searchPipes(const Network& net) {
+    int filter = readInt("Поиск труб: 1 — по названию, 2 — по ремонту: ", 1, 2);
+
+    if (filter == 1) {
+        std::string name = readLine("Часть названия: ");
+        return findByFilter(net.getPipes(), checkPipeByName, name);
+    }
+
+    bool repair = readInt("1 — в ремонте, 0 — в работе: ", 0, 1) == 1;
+    return findByFilter(net.getPipes(), checkPipeByRepair, repair);
+}
+
+std::set<int> searchStations(const Network& net) {
+    int filter = readInt("Поиск КС: 1 — по названию, 2 — по проценту незанятых цехов: ", 1, 2);
+
+    if (filter == 1) {
+        std::string name = readLine("Часть названия: ");
+        return findByFilter(net.getStations(), checkStationByName, name);
+    }
+
+    double percent = readInt("Минимальный процент незанятых цехов (0–100): ", 0, 100);
+    return findByFilter(net.getStations(), checkStationByIdle, percent);
+}
+
+void printPipes(const Network& net, const std::set<int>& ids) {
+    if (ids.empty())
+        std::cout << "Трубы не найдены.\n";
+
+    for (int id : ids)
+        std::cout << net.getPipe(id);
+}
+
+void printStations(const Network& net, const std::set<int>& ids) {
+    if (ids.empty())
+        std::cout << "КС не найдены.\n";
+
+    for (int id : ids)
+        std::cout << net.getStation(id);
+}
+
+void batchEditPipes(Network& net) {
+    std::set<int> found = searchPipes(net);
+    printPipes(net, found);
+    if (found.empty())
         return;
 
-    if (action == 1 && station.active == station.workshops)
-        std::cout << "Все цеха уже работают.\n";
-    else if (action == 2 && station.active == 0)
-        std::cout << "Все цеха уже остановлены.\n";
-    else if (action == 1)
-        ++station.active;
+    int choice = readInt("1 — все найденные, 2 — выбрать по ID: ", 1, 2);
+    std::set<int> chosen = found;
+    if (choice == 2)
+        chosen = chooseIds(found);
+
+    if (chosen.empty()) {
+        std::cout << "Ничего не выбрано.\n";
+        return;
+    }
+
+    int action = readInt("1 — убрать из ремонта, 2 — отправить в ремонт, 3 — удалить: ", 1, 3);
+    if (action == 3)
+        net.deletePipes(chosen);
     else
-        --station.active;
+        net.editPipes(chosen, action == 2);
 
-    printStation(station);
+    std::cout << "Обработано труб: " << chosen.size() << '\n';
 }
 
-void savePipe(std::ofstream& file, const Pipe& pipe) {
-    file << "Pipe " << pipe.name << '\n'
-         << pipe.length << ' ' << pipe.diameter << ' ' << pipe.inRepair << '\n';
+void save(const Network& net) {
+    std::string name = readLine("Имя файла: ");
+
+    if (net.save(name))
+        std::cout << "Данные сохранены.\n";
+    else
+        std::cout << "Ошибка записи файла.\n";
 }
 
-void saveStation(std::ofstream& file, const Station& station) {
-    file << "Station " << station.name << '\n'
-         << station.workshops << ' ' << station.active << ' ' << station.stationClass << '\n';
-}
+void load(Network& net) {
+    std::string name = readLine("Имя файла: ");
 
-void save(const Pipe& pipe, const Station& station) {
-    if (pipe.name.empty() && station.name.empty()) {
-        std::cout << "Нет данных для сохранения.\n";
-        return;
-    }
-
-    std::ofstream file("data.txt");
-    if (!pipe.name.empty())
-        savePipe(file, pipe);
-    if (!station.name.empty())
-        saveStation(file, station);
-
-    file.close();
-    std::cout << (file ? "Сохранено в data.txt.\n" : "Ошибка записи data.txt.\n");
-}
-
-bool readValues(std::ifstream& file, int& first, int& second, int& third) {
-    std::string line;
-    std::getline(file, line);
-    std::istringstream input(line);
-    char extra;
-
-    return input >> first && input.peek() == ' '
-        && input >> second && input.peek() == ' '
-        && input >> third && !(input >> extra);
-}
-
-bool loadPipe(std::ifstream& file, Pipe& pipe) {
-    int repair;
-    if (!readValues(file, pipe.length, pipe.diameter, repair))
-        return false;
-
-    if (pipe.length <= 0 || pipe.diameter <= 0 || (repair != 0 && repair != 1))
-        return false;
-
-    pipe.inRepair = repair == 1;
-    return true;
-}
-
-bool loadStation(std::ifstream& file, Station& station) {
-    if (!readValues(file, station.workshops, station.active, station.stationClass))
-        return false;
-
-    return station.workshops > 0 && station.stationClass > 0
-        && station.active >= 0 && station.active <= station.workshops;
-}
-
-bool load(Pipe& pipe, Station& station) {
-    std::ifstream file("data.txt");
-    Pipe newPipe;
-    Station newStation;
-    std::string line;
-
-    while (std::getline(file, line)) {
-        std::istringstream header(line);
-        std::string type, name;
-        header >> type;
-        std::getline(header >> std::ws, name);
-        if (name.empty())
-            return false;
-
-        if (type == "Pipe" && newPipe.name.empty()) {
-            newPipe.name = name;
-            if (!loadPipe(file, newPipe))
-                return false;
-        } else if (type == "Station" && newStation.name.empty()) {
-            newStation.name = name;
-            if (!loadStation(file, newStation))
-                return false;
-        } else {
-            return false;
-        }
-    }
-
-    if (newPipe.name.empty() && newStation.name.empty())
-        return false;
-
-    pipe = newPipe;
-    station = newStation;
-    return true;
+    if (net.load(name))
+        std::cout << "Данные загружены.\n";
+    else
+        std::cout << "Ошибка чтения файла.\n";
 }
 
 int main() {
-#ifdef _WIN32
     SetConsoleCP(CP_UTF8);
     SetConsoleOutputCP(CP_UTF8);
-#endif
-    Pipe pipe;
-    Station station;
+
+    std::filesystem::create_directories("logs");
+
+    std::ofstream logfile("logs/log_" + getTimestamp() + ".txt");
+    Logger logger(std::cerr);
+    if (logfile)
+        logger.redirect(logfile);
+
+    Network net;
 
     while (std::cin) {
         std::cout << "\n1. Добавить трубу\n2. Добавить КС\n3. Показать объекты\n"
-                     "4. Изменить статус ремонта трубы\n5. Запустить или остановить цех\n"
-                     "6. Сохранить\n7. Загрузить\n0. Выход\n";
+                     "4. Редактировать трубу\n5. Редактировать КС\n"
+                     "6. Сохранить\n7. Загрузить\n8. Удалить трубу\n9. Удалить КС\n"
+                     "10. Поиск труб\n11. Поиск КС\n12. Пакетное редактирование труб\n0. Выход\n";
 
-        switch (readInt("Выбор: ", 0, 7)) {
-            case 0:
-                return 0;
+        switch (readInt("Выбор: ", 0, 12)) {
             case 1:
-                if (pipe.name.empty() || readInt("Заменить трубу? 1 — да, 0 — нет: ", 0, 1))
-                    pipe = readPipe();
+                addPipe(net);
                 break;
             case 2:
-                if (station.name.empty() || readInt("Заменить КС? 1 — да, 0 — нет: ", 0, 1))
-                    station = readStation();
+                addStation(net);
                 break;
             case 3:
-                printPipe(pipe);
-                printStation(station);
+                net.print();
                 break;
             case 4:
-                editPipe(pipe);
+                editPipe(net);
                 break;
             case 5:
-                editStation(station);
+                editStation(net);
                 break;
             case 6:
-                save(pipe, station);
+                save(net);
                 break;
             case 7:
-                std::cout << (load(pipe, station) ? "Данные загружены.\n" : "Не удалось загрузить data.txt.\n");
+                load(net);
                 break;
+            case 8:
+                deletePipe(net);
+                break;
+            case 9:
+                deleteStation(net);
+                break;
+            case 10:
+                printPipes(net, searchPipes(net));
+                break;
+            case 11:
+                printStations(net, searchStations(net));
+                break;
+            case 12:
+                batchEditPipes(net);
+                break;
+            case 0:
+                return 0;
         }
     }
 }
